@@ -5,6 +5,7 @@ struct TodayView: View {
     @Binding var showNewDeal: Bool
 
     private var today: String { DateOnly.string(Date()) }
+    private var dayTasks: [DailyTask] { store.tasks.filter { $0.taskDate == today } }
     private var metrics: DealMetrics {
         DealQueries.metrics(deals: store.deals, month: DateOnly.month(Date()), goal: store.monthlyGoal, now: Date())
     }
@@ -32,7 +33,7 @@ struct TodayView: View {
                     MetricTile(title: "Sold this month", value: metrics.sold, symbol: "car.side.fill")
                     MetricTile(title: "Due today", value: dueToday.count, symbol: "key.fill", color: EZTheme.blue)
                     MetricTile(title: "Open items", value: metrics.openItems, symbol: "checklist", color: EZTheme.amber)
-                }
+                }.fixedSize(horizontal: false, vertical: true)
                 Button { showNewDeal = true } label: {
                     Label("Add a sold deal", systemImage: "plus.circle.fill")
                 }.buttonStyle(EZPrimaryButton()).accessibilityIdentifier("addDealButton")
@@ -60,9 +61,9 @@ struct TodayView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 13) {
-                    SectionHeading(title: "Your daily plan", subtitle: "Keep the next action clear.", count: store.tasks.filter { !$0.completed }.count)
+                    SectionHeading(title: "Your daily plan", subtitle: "Keep the next action clear.", count: dayTasks.filter { !$0.completed }.count)
                     TaskComposer(date: today)
-                    ForEach(store.tasks.prefix(5)) { task in TaskRow(task: task) }
+                    ForEach(dayTasks.prefix(5)) { task in TaskRow(task: task) }
                 }
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.triangle.2.circlepath")
@@ -123,7 +124,7 @@ struct GoalCard: View {
                     Circle().trim(from: 0, to: metrics.progress)
                         .stroke(EZTheme.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 4) {
-                        Text("\(Int(metrics.progress * 100))%").font(.system(.title3, design: .rounded).weight(.bold))
+                        Text("\(Int((metrics.progress * 100).rounded()))%").font(.system(.title3, design: .rounded).weight(.bold))
                         Text("TO GOAL").font(.system(size: 8, weight: .semibold)).tracking(1).foregroundStyle(EZTheme.muted)
                     }
                 }.frame(width: 87, height: 87).accessibilityHidden(true)

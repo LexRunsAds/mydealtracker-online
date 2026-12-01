@@ -10,7 +10,7 @@ struct AppShell: View {
     var body: some View {
         ZStack {
             EZTheme.background.ignoresSafeArea()
-            if store.sessionState == .restoring {
+            if store.sessionState == .restoring || (store.user != nil && store.lastSynced == nil && !store.isDemo) {
                 VStack(spacing: 20) {
                     BrandMark()
                     if let error = store.error {
@@ -83,11 +83,12 @@ struct AppShell: View {
             content()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .principal) {
                         HStack(spacing: 2) {
                             Text("ez").foregroundStyle(EZTheme.accent)
                             Text("DealTrack").foregroundStyle(.white)
                         }.font(.system(.headline, design: .rounded).weight(.bold))
+                            .fixedSize(horizontal: true, vertical: false)
                             .accessibilityElement(children: .combine)
                     }
                     ToolbarItem(placement: .topBarTrailing) {

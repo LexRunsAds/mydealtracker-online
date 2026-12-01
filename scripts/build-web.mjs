@@ -10,6 +10,7 @@ export const PUBLIC_FILES = Object.freeze([
   "index.html",
   "admin.html",
   "privacy.html",
+  "support.html",
   "terms.html",
   "_headers",
   "ezdealtrack-landing-v4.css",

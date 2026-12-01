@@ -6,19 +6,23 @@ Prepared for the first native iPhone release. Requirements reviewed November 30,
 
 | Gate | Required result |
 | --- | --- |
-| Native build | Xcode 26+ simulator build and unit/UI tests pass; inspect recorded native screenshots. |
+| Native build | Baseline commit `b684464ef9c1de6ab96fad5c7a2b98ec3bd362e6` passed CI: 29 native unit/API/store, 4 UI, and 20 backend tests. The subsequent logout fix adds a 30th native test and awaits a verified next CI result. Inspect native screenshots and require the final release commit to pass. |
 | Physical device | Test production/staging authentication, shared account synchronization, checklist edits, tasks, reminders, accessibility, and deletion on owned iPhones. |
-| Shared backend | Deploy and verify mobile authentication support and authenticated account deletion. Verify account isolation and website compatibility. |
+| Live connectivity | Workspace anonymous GET probes returned HTTP 403 / Cloudflare code 1010. Verify production login and shared-record synchronization with a real iPhone's native HTTP client, and confirm site protections permit legitimate app and reviewer requests. |
+| Shared backend | Existing website authentication is reused. Deploy and verify the new account-deletion endpoint and deal edit-conflict guard with versioned write responses; check account isolation and website compatibility. |
+| Website packaging | Coordinate the Pages build command and `web-dist` output as documented in `README.md`, then verify only public website assets and compiled API routes are served. |
 | Developer identity | Confirm paid Apple Developer membership, account holder, seller identity, team ID, and registered bundle ID. |
 | Signing | Produce and validate an archive with the owner's signing identity. |
-| Support | Verify `support@ezdealtrack.com` is monitored; publish a working support page with contact details. The email appears in the existing website policy but delivery/ownership is not verified by source inspection. |
-| Privacy | Publish accurate native-app privacy/deletion details; audit Cloudflare logging/retention and final App Privacy answers. |
+| Support | `support.html` is drafted. Verify `support@ezdealtrack.com` is monitored, review the page for accuracy, deploy it, and confirm the public URL works. Email delivery/ownership is not verified by source inspection. |
+| Privacy | Native-app privacy/deletion details are drafted in `privacy.html`. Owner must review accuracy, deploy the update, and audit Cloudflare logging/retention and final App Privacy answers. |
 | Account recovery | Clearly disclose the existing lack of password recovery in onboarding. Implement secure recovery before broad launch as a product-quality gate. |
 | TestFlight | Install the uploaded build, exercise it with synthetic records, and resolve defects. |
 | Review packet | Complete required metadata, real screenshots, privacy answers, age rating, export determination, review contact, and live demo credentials. |
 | Apple review | Submit the tested build, resolve review feedback, and release after acceptance. |
 
 Do not mark any gate complete solely because its source or workflow exists. A simulator build is not a signed archive; passing backend tests is not proof that a deployment is live.
+
+The live checks were anonymous GET requests to `/api/auth/me`, `/api/deals`, and `/privacy.html` from the development workspace. All returned HTTP 403 with Cloudflare error code 1010. This records an environment-specific verification limitation, not a confirmed website outage or a diagnosis of the site protection configuration. No production writes were attempted. The release must still exercise real login and two-way website/app updates with synthetic records, plus deletion on a disposable account, through the deployed backend.
 
 ## Owner and account information
 
@@ -40,9 +44,9 @@ Confirm these facts before creating the final app record:
 | Seller/legal entity | Owner must confirm |
 | Copyright | Owner's actual rights-holder name and year |
 | App Review contact | Owner-provided name, reachable phone number, and email |
-| Privacy URL | `https://ezdealtrack.com/privacy.html` — publish/review native-app update before submission |
+| Privacy URL | `https://ezdealtrack.com/privacy.html` — native-app update drafted; owner review and deployment verification required |
 | Marketing URL | `https://ezdealtrack.com` |
-| Support URL | Publish and verify a page with current contact details before submission; do not submit an invented URL |
+| Support URL | `https://ezdealtrack.com/support.html` — page drafted; deploy and verify it before submission |
 
 App Store availability of the name and bundle ID has not been established. Do not put account credentials, signing keys, or review-account passwords into this document or commit them to source control.
 
@@ -50,11 +54,11 @@ App Store availability of the name and bundle ID has not been established. Do no
 
 Only publish statements that match the final tested build. The draft deliberately describes post-sale work and goals, not commission calculation.
 
-### Name — 22 characters
+### Name
 
 ezDealTrack: Car Sales
 
-### Subtitle — 30 characters
+### Subtitle
 
 Sold deals. Smooth deliveries.
 
@@ -85,7 +89,7 @@ Native iPhone navigation and quick updates make it easy to move between your dea
 
 Free to use. An ezDealTrack account and an internet connection are required to access and save account data. This app is a personal workflow tool for automotive salespeople; it does not calculate commissions or replace your dealership's official records.
 
-### Keywords — under 100 characters
+### Keywords
 
 car,sales,dealership,automotive,delivery,checklist,deal,tracker,followup,productivity
 

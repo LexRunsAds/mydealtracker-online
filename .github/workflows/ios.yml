@@ -4,18 +4,25 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "ios/**"
+      - "ios/ezDealTrack/**"
+      - "ios/ezDealTrackTests/**"
+      - "ios/ezDealTrackUITests/**"
+      - "ios/project.yml"
       - "functions/**"
       - "tests/backend/**"
+      - "scripts/build-web.mjs"
       - ".github/workflows/ios.yml"
   push:
     branches:
       - main
-      - "feature/ezdealtrack-ios-app"
     paths:
-      - "ios/**"
+      - "ios/ezDealTrack/**"
+      - "ios/ezDealTrackTests/**"
+      - "ios/ezDealTrackUITests/**"
+      - "ios/project.yml"
       - "functions/**"
       - "tests/backend/**"
+      - "scripts/build-web.mjs"
       - ".github/workflows/ios.yml"
 
 permissions:
@@ -37,6 +44,8 @@ jobs:
           node-version: "24"
       - name: Run backend tests
         run: node --test tests/backend/*.test.mjs
+      - name: Build the public website bundle
+        run: node scripts/build-web.mjs
 
   iphone:
     name: Native simulator build and tests

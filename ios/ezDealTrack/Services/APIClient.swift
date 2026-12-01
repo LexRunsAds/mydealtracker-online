@@ -170,15 +170,19 @@ final class APIClient: DealAPI {
     }
 
     func logout() async throws {
-        let generation = sessionGeneration
-        defer { if generation == sessionGeneration { clearSession() } }
-        guard hasStoredSession else { return }
-        let _: OperationResponse = try await request("/api/auth/logout", method: "POST")
+        let previousCredential = credential
+        // Local sign-out must survive termination while server revocation is pending.
+        // A later login owns a different generation and must never be cleared here.
+        clearSession()
+        guard let previousCredential else { return }
+        let _: OperationResponse = try await request("/api/auth/logout", method: "POST",
+            authenticated: false, credentialOverride: previousCredential)
     }
 
     private func request<Response: Decodable>(_ path: String, method: String = "GET", body: Encodable? = nil,
                                              query: [URLQueryItem] = [], authenticated: Bool = true,
-                                             refreshSession: Bool = false) async throws -> Response {
+                                             refreshSession: Bool = false,
+                                             credentialOverride: SessionCredential? = nil) async throws -> Response {
         guard baseURL.scheme?.lowercased() == "https", baseURL.host != nil,
               baseURL.user == nil, baseURL.password == nil, path.hasPrefix("/api/"),
               var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
@@ -194,12 +198,14 @@ final class APIClient: DealAPI {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let body { request.httpBody = try encoder.encode(AnyEncodable(body)) }
-        if authenticated {
-            guard let credential, credential.expiresAt > Date(), UUID(uuidString: credential.token) != nil else {
-                clearSession()
+        if authenticated || credentialOverride != nil {
+            let requestCredential = credentialOverride ?? credential
+            guard let requestCredential, requestCredential.expiresAt > Date(),
+                  UUID(uuidString: requestCredential.token) != nil else {
+                if credentialOverride == nil { clearSession() }
                 throw APIError.unauthorized
             }
-            request.setValue("mdt_session=\(credential.token)", forHTTPHeaderField: "Cookie")
+            request.setValue("mdt_session=\(requestCredential.token)", forHTTPHeaderField: "Cookie")
         }
         let generation = sessionGeneration
         let (data, response) = try await session.data(for: request)

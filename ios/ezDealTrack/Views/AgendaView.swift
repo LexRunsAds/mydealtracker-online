@@ -5,7 +5,13 @@ struct AgendaView: View {
     @State private var selectedDate = Date()
     @State private var showingCalendar = false
     private var dateKey: String { DateOnly.string(selectedDate) }
-    private var deliveries: [Deal] { store.deals.filter { $0.deliveryDate == dateKey }.sorted { $0.customerName < $1.customerName } }
+    private var dayTasks: [DailyTask] { store.tasks.filter { $0.taskDate == dateKey } }
+    private var deliveries: [Deal] {
+        store.deals.filter { $0.deliveryDate == dateKey }.sorted {
+            if $0.isDelivered != $1.isDelivered { return !$0.isDelivered }
+            return $0.customerName < $1.customerName
+        }
+    }
     private var week: [Date] {
         let calendar = DateOnly.calendar()
         let weekday = calendar.component(.weekday, from: selectedDate)
@@ -68,13 +74,13 @@ struct AgendaView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 13) {
-                    SectionHeading(title: "Your plan", subtitle: "\(store.tasks.filter(\.completed).count) of \(store.tasks.count) complete")
+                    SectionHeading(title: "Your plan", subtitle: "\(dayTasks.filter(\.completed).count) of \(dayTasks.count) complete")
                     TaskComposer(date: dateKey)
-                    if store.tasks.isEmpty {
+                    if dayTasks.isEmpty {
                         Text("A delivery to confirm? Paperwork to chase? Start with one clear next step.")
                             .font(.subheadline).foregroundStyle(EZTheme.muted).padding(.vertical, 8)
                     }
-                    ForEach(store.tasks) { task in TaskRow(task: task) }
+                    ForEach(dayTasks) { task in TaskRow(task: task) }
                 }
             }.padding(20).padding(.bottom, 16)
         }

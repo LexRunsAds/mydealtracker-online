@@ -87,10 +87,11 @@ struct MetricTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: symbol).font(.subheadline).foregroundStyle(color)
+                .frame(minHeight: 22, alignment: .leading)
             Text("\(value)").font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit()
             Text(title).font(.caption).foregroundStyle(EZTheme.muted).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(16)
         .background(EZTheme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18))

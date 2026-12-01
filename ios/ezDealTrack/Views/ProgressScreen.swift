@@ -30,7 +30,7 @@ struct ProgressScreen: View {
                     MetricTile(title: "Sold", value: metrics.sold, symbol: "car.side.fill")
                     MetricTile(title: "Delivered", value: metrics.delivered, symbol: "key.fill", color: EZTheme.blue)
                     MetricTile(title: "Paid", value: metrics.paid, symbol: "checkmark.seal.fill")
-                }
+                }.fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeading(title: "The month in motion", subtitle: "Deals sold each day")
                     EZCard {

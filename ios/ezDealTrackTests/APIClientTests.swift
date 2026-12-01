@@ -115,6 +115,40 @@ final class APIClientTests: XCTestCase {
         XCTAssertFalse(api.hasStoredSession)
     }
 
+    func testLogoutErasesKeychainBeforeNetworkAndDoesNotClearANewerLogin() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DelayedLogoutStub.self]
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let session = URLSession(configuration: configuration, delegate: NoRedirectDelegate(), delegateQueue: nil)
+        let storage = MemorySessionStorage(value: SessionCredential(token: token, expiresAt: .distantFuture))
+        let api = APIClient(storage: storage, session: session)
+        let received = expectation(description: "Old session revocation began")
+        DelayedLogoutStub.logoutStarted = received
+        defer {
+            DelayedLogoutStub.pending?.finishLogout()
+            DelayedLogoutStub.pending = nil
+            DelayedLogoutStub.logoutStarted = nil
+            session.invalidateAndCancel()
+        }
+
+        let oldLogout = Task { try await api.logout() }
+        await fulfillment(of: [received], timeout: 5)
+        XCTAssertNil(storage.value, "Local sign-out must persist before the server responds.")
+        XCTAssertFalse(api.hasStoredSession)
+        XCTAssertEqual(DelayedLogoutStub.pending?.request.value(forHTTPHeaderField: "Cookie"), "mdt_session=\(token)")
+
+        _ = try await api.login(email: "new@example.com", password: "sample-password")
+        XCTAssertEqual(storage.value?.token, DelayedLogoutStub.newToken)
+        DelayedLogoutStub.pending?.finishLogout()
+        DelayedLogoutStub.pending = nil
+        do { try await oldLogout.value }
+        catch { XCTAssertTrue(error is CancellationError, "A superseded response should be cancelled.") }
+        XCTAssertTrue(api.hasStoredSession)
+        XCTAssertEqual(storage.value?.token, DelayedLogoutStub.newToken,
+                       "Completing an old logout must not erase the new session.")
+    }
+
     private func makeClient(signedIn: Bool = true) -> (APIClient, MemorySessionStorage) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [HTTPStub.self]
@@ -124,6 +158,36 @@ final class APIClientTests: XCTestCase {
         let session = URLSession(configuration: configuration, delegate: NoRedirectDelegate(), delegateQueue: nil)
         let storage = MemorySessionStorage(value: signedIn ? SessionCredential(token: token, expiresAt: .distantFuture) : nil)
         return (APIClient(storage: storage, session: session), storage)
+    }
+}
+
+private final class DelayedLogoutStub: URLProtocol {
+    static let newToken = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+    static var logoutStarted: XCTestExpectation?
+    static var pending: DelayedLogoutStub?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        if request.url?.path == "/api/auth/logout" {
+            Self.pending = self
+            Self.logoutStarted?.fulfill()
+        } else {
+            finish(headers: ["Set-Cookie": "mdt_session=\(Self.newToken); Path=/; Expires=Thu, 01 Jan 2037 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax"],
+                   body: #"{"user":{"id":"new-user","email":"new@example.com","name":"New","isAdmin":false}}"#)
+        }
+    }
+
+    override func stopLoading() {}
+    func finishLogout() { finish(headers: [:], body: #"{"ok":true}"#) }
+
+    private func finish(headers: [String: String], body: String) {
+        guard let response = HTTPURLResponse(url: request.url!, statusCode: 200,
+                                            httpVersion: "HTTP/1.1", headerFields: headers) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }
 

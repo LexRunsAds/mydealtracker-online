@@ -4,9 +4,15 @@ Native SwiftUI client for the existing ezDealTrack service. The app uses the web
 
 ## Build status and release boundary
 
-This is source for an iPhone app, not an App Store download or a signed distribution build. Apple signing, device validation, TestFlight, review, and release must be completed before public distribution. The included workflow builds and tests an **unsigned simulator app**; it never deploys the website or uploads to Apple.
+The iPhone app has a passing unsigned simulator build at the commit recorded below. Apple signing, physical-device validation, TestFlight, review, and release remain before public distribution. The included workflow builds and tests an **unsigned simulator app**; it does not deploy the website or upload to Apple.
 
-Use `APP_STORE_RELEASE.md` for the release checklist, listing draft, privacy mapping, and owner-specific information still needed. An unexecuted CI workflow is not evidence of a passing native build.
+Use `APP_STORE_RELEASE.md` for the release checklist, listing draft, privacy mapping, and owner-specific information still needed.
+
+### Validation record
+
+CI passed for commit `b684464ef9c1de6ab96fad5c7a2b98ec3bd362e6`: **29 native unit/API/store tests, 4 native UI tests, and 20 backend tests**. The native run produced screenshot attachments. These results apply to that commit; they do not establish that production authentication or shared-record synchronization works on an iPhone.
+
+A subsequent logout-handling fix adds a 30th native unit/API/store test. Its next CI result is pending in this record. Verify the final release commit passes CI after all changes.
 
 ## Requirements
 
@@ -82,11 +88,17 @@ The native client talks to the HTTPS API on `https://ezdealtrack.com`. All autho
 
 The data layer keeps the session token and expiry in the iOS Keychain, restricted to this device. It uses an ephemeral `URLSession`, adds the existing session cookie explicitly, and avoids URLSession disk caching. Customer/deal data is held in memory. The app requires connectivity for account reads and writes; it does not claim offline editing or queued synchronization.
 
-The mobile authentication response and account-deletion backend changes must be deployed before the production app can use those flows. Deploy and verify backend changes through the repository's normal Cloudflare release process; this iOS workflow does not perform that deployment.
+Login, registration, and session refresh reuse the website's existing authentication endpoints and session-cookie response. No new authentication endpoint or mobile authentication response is required. The new account-deletion endpoint and the deal edit-conflict guard, including versioned write responses, must be deployed and verified before release. Use the repository's normal Cloudflare release process and the website packaging instructions below; this iOS workflow does not perform that deployment.
 
 `DELETE /api/auth/account` requires a signed-in session and the current password. Deletion affects the **shared website and app account**: its deals, tasks, settings, sessions, and identity-linked records are removed. Shared IP-based anti-abuse records can remain under the service's security-retention policy. Do not describe this operation as removing only local app data.
 
 Password reset/account recovery is not currently implemented by the service. Keep that limitation clear during registration. Secure, verified password recovery is a priority before a broad public launch; it needs a separate backend/email flow and must not be approximated by disclosing or recovering existing passwords.
+
+### Production connection check remains open
+
+Anonymous GET probes from the development workspace to `/api/auth/me`, `/api/deals`, and `/privacy.html` returned **HTTP 403 with Cloudflare error code 1010**. This environment could not verify those live URLs. That result does not establish that the website is broken or that ordinary app clients are blocked. No production writes were attempted.
+
+Before TestFlight/public release, test the real iPhone's native HTTP client against the deployed service: sign in, load existing records, save a synthetic deal, confirm the update on the website, refresh an update made on the website, and test the deployed account-deletion flow with a disposable account. Confirm the site's protections allow legitimate native app and App Review requests. Simulator demo tests and mocked API tests do not replace this check.
 
 ## Demo mode
 
