@@ -1,0 +1,93 @@
+name: ezDealTrack
+options:
+  minimumXcodeGenVersion: "2.44.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+targets:
+  ezDealTrack:
+    type: application
+    platform: iOS
+    sources:
+      - path: ezDealTrack
+        excludes:
+          - Info.plist
+          - PrivacyInfo.xcprivacy
+          - Assets.xcassets
+      - path: ezDealTrack/Assets.xcassets
+        buildPhase: resources
+      - path: ezDealTrack/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ezdealtrack.app
+        PRODUCT_NAME: ezDealTrack
+        PRODUCT_MODULE_NAME: ezDealTrack
+        INFOPLIST_FILE: ezDealTrack/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+  ezDealTrackTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ezDealTrackTests
+    dependencies:
+      - target: ezDealTrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ezdealtrack.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+  ezDealTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ezDealTrackUITests
+    dependencies:
+      - target: ezDealTrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ezdealtrack.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ezDealTrack
+schemes:
+  ezDealTrack:
+    build:
+      targets:
+        ezDealTrack: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      coverageTargets:
+        - ezDealTrack
+      targets:
+        - name: ezDealTrackTests
+          parallelizable: false
+        - name: ezDealTrackUITests
+          parallelizable: false
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

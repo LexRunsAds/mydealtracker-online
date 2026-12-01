@@ -1,0 +1,51 @@
+import { copyFile, lstat, mkdir, rm } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+// Only intentionally public website files belong in the deployed asset bundle.
+// Add a new asset here when adding it to the website; do not copy the whole repo.
+export const PUBLIC_FILES = Object.freeze([
+  "index.html",
+  "admin.html",
+  "privacy.html",
+  "terms.html",
+  "_headers",
+  "ezdealtrack-landing-v4.css",
+  "ezdealtrack-modern-v3.css",
+  "apple-touch-icon.png",
+  "favicon-192x192.png",
+  "favicon-32x32.png",
+  "favicon.ico",
+  "og-share-image.png"
+]);
+
+export async function buildWeb({ sourceDir = repositoryRoot } = {}) {
+  const root = resolve(sourceDir);
+  const outputDir = join(root, "web-dist");
+
+  // Check every required input before replacing a previous build.
+  for (const name of PUBLIC_FILES) {
+    const source = await lstat(join(root, name));
+    if (!source.isFile() || source.isSymbolicLink()) {
+      throw new Error(`Expected a regular public asset: ${name}`);
+    }
+  }
+
+  await rm(outputDir, { recursive: true, force: true });
+  await mkdir(outputDir, { recursive: true });
+  for (const name of PUBLIC_FILES) {
+    await copyFile(join(root, name), join(outputDir, name));
+  }
+  return { outputDir, fileCount: PUBLIC_FILES.length };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildWeb().then(({ fileCount }) => {
+    console.log(`Prepared ${fileCount} public website assets in web-dist/.`);
+  }).catch(error => {
+    console.error(`Website build failed: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

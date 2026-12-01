@@ -1,0 +1,123 @@
+# ezDealTrack for iPhone
+
+Native SwiftUI client for the existing ezDealTrack service. The app uses the website's accounts, API, and Cloudflare D1 records. It does not create a second customer database or require users to import deals.
+
+## Build status and release boundary
+
+This is source for an iPhone app, not an App Store download or a signed distribution build. Apple signing, device validation, TestFlight, review, and release must be completed before public distribution. The included workflow builds and tests an **unsigned simulator app**; it never deploys the website or uploads to Apple.
+
+Use `APP_STORE_RELEASE.md` for the release checklist, listing draft, privacy mapping, and owner-specific information still needed. An unexecuted CI workflow is not evidence of a passing native build.
+
+## Requirements
+
+- A Mac running an OS supported by Xcode 26 or newer.
+- Xcode 26 or newer with an installed iOS simulator runtime.
+- XcodeGen 2.44 or newer to generate the project from `project.yml`.
+- iPhone running iOS 17 or newer for physical-device testing.
+- A paid Apple Developer Program membership for TestFlight and App Store distribution; it is not needed for an unsigned simulator build.
+
+The app has **no third-party runtime libraries**. XcodeGen is a development tool only. The target is iPhone (`TARGETED_DEVICE_FAMILY = 1`); iPad, Mac Catalyst, Mac-designed-for-iPhone, and visionOS compatibility are not offered by this project configuration.
+
+Apple currently requires Xcode 26+ with the iOS 26 SDK+ for uploads. Building with that SDK does not require users to run iOS 26; this project supports iOS 17+. See [Apple's upload requirements](https://developer.apple.com/news/upcoming-requirements/).
+
+## Generate and build
+
+Run from the repository root on a Mac:
+
+```bash
+brew install xcodegen
+cd ios
+xcodegen generate --spec project.yml
+xcodebuild build \
+  -project ezDealTrack.xcodeproj \
+  -scheme ezDealTrack \
+  -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO
+open ezDealTrack.xcodeproj
+```
+
+`project.yml` is the project configuration source of truth. Regenerate after adding or renaming files. It includes Swift sources recursively and copies the asset catalog and privacy manifest once. `Info.plist` is processed as target metadata, not copied as a resource.
+
+The app target and shared scheme are `ezDealTrack`. The unit-test target is `ezDealTrackTests`; the UI-test target is `ezDealTrackUITests`. Swift 5 language mode is intentional; the compiler and SDK still come from Xcode 26+.
+
+## Run tests and inspect native screenshots
+
+List destinations, select an installed iPhone simulator, and supply its UDID:
+
+```bash
+cd ios
+xcodegen generate --spec project.yml
+xcodebuild -showdestinations -project ezDealTrack.xcodeproj -scheme ezDealTrack
+```
+
+```bash
+EZDEALTRACK_SIMULATOR_ID="paste-an-available-iPhone-UDID"
+xcodebuild test \
+  -project ezDealTrack.xcodeproj \
+  -scheme ezDealTrack \
+  -configuration Debug \
+  -destination "platform=iOS Simulator,id=$EZDEALTRACK_SIMULATOR_ID" \
+  -derivedDataPath build/DerivedData \
+  -resultBundlePath build/TestResults.xcresult \
+  -parallel-testing-enabled NO \
+  CODE_SIGNING_ALLOWED=NO
+open build/TestResults.xcresult
+```
+
+Use a fresh result-bundle path for a subsequent run, because `xcodebuild` does not overwrite an existing result bundle. UI tests use `--demo` and `--uitesting` launch arguments with fictional data. Screenshots attached by the tests are preserved in the result bundle. A demo screenshot is not evidence that production login, synchronization, or account deletion has been tested.
+
+The repository workflow runs the same simulator test scheme on GitHub's `macos-26` image, selects an available iPhone running iOS 26+, and retains test results and exported screenshot attachments for 14 days. Its separate Node 24 job runs:
+
+```bash
+node --test tests/backend/*.test.mjs
+```
+
+The backend tests need no npm dependencies. They use Node's built-in SQLite with synthetic records. See [GitHub's supported runner images](https://github.com/actions/runner-images) and [macOS 26 image inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md).
+
+## Accounts and data
+
+The native client talks to the HTTPS API on `https://ezdealtrack.com`. All authorization remains on the server. D1 credentials must never be embedded in an app bundle.
+
+The data layer keeps the session token and expiry in the iOS Keychain, restricted to this device. It uses an ephemeral `URLSession`, adds the existing session cookie explicitly, and avoids URLSession disk caching. Customer/deal data is held in memory. The app requires connectivity for account reads and writes; it does not claim offline editing or queued synchronization.
+
+The mobile authentication response and account-deletion backend changes must be deployed before the production app can use those flows. Deploy and verify backend changes through the repository's normal Cloudflare release process; this iOS workflow does not perform that deployment.
+
+`DELETE /api/auth/account` requires a signed-in session and the current password. Deletion affects the **shared website and app account**: its deals, tasks, settings, sessions, and identity-linked records are removed. Shared IP-based anti-abuse records can remain under the service's security-retention policy. Do not describe this operation as removing only local app data.
+
+Password reset/account recovery is not currently implemented by the service. Keep that limitation clear during registration. Secure, verified password recovery is a priority before a broad public launch; it needs a separate backend/email flow and must not be approximated by disclosing or recovering existing passwords.
+
+## Demo mode
+
+Add `--demo` to the Xcode scheme's launch arguments to use fictional sample deals without signing into a real account. UI tests also pass `--uitesting`. Keep demo data separate from production credentials and records.
+
+Demo mode supports UI development and screenshots. For App Review, create a dedicated live review account with fictional records and test the actual API flows. Do not rely on screenshots or demo mode to conceal an unavailable backend.
+
+## Signing for an owned device and distribution
+
+The initial bundle identifier `com.ezdealtrack.app` is a proposed identifier, not a registration claim. The development team is intentionally empty. In Xcode, select the owner-controlled Apple team under Signing & Capabilities and register/confirm the identifier. Keep the website domain independent from that registration.
+
+For release builds, use the Release configuration and increase `CURRENT_PROJECT_VERSION` for each upload. Review the final app icon, privacy manifest, permissions, deployment target, and app metadata. Archive and upload through Xcode only after the release gates in `APP_STORE_RELEASE.md` are complete.
+
+There are no signing certificates, provisioning profiles, App Store API keys, passwords, or production session tokens in this repository configuration.
+
+## Website packaging
+
+The current Pages configuration still uses the repository root (`.`) as its output directory. The new `scripts/build-web.mjs` stages only the website's explicitly listed public HTML, CSS, image/icon assets, and `_headers` in `web-dist/`. It excludes native sources, tests, workflows, SQL schemas, archives, and documentation. It needs only Node, with no npm dependencies:
+
+```bash
+node scripts/build-web.mjs
+```
+
+**Before merging the web-side update, configure the Pages build command and output together:** set the build command to `node scripts/build-web.mjs` and the output directory to `web-dist`. At that coordinated change, set `pages_build_output_dir = "web-dist"` in `wrangler.toml`; do not change that setting alone without arranging the build command. Keep the Pages project root at the repository root and keep `functions/` there so Pages compiles the API routes separately. The script deliberately does not copy function source into public assets.
+
+Do not commit generated `web-dist/` output. Add future public assets to `PUBLIC_FILES` in the script. Verify the preview serves the website assets and API while `/ios/`, `/tests/`, and `/.github/` do not serve source files before publishing. An invented `.cfignore` file is not a verified Pages exclusion mechanism. See [Cloudflare's build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) and [Functions routing](https://developers.cloudflare.com/pages/functions/routing/).
+
+## Privacy implementation notes
+
+`PrivacyInfo.xcprivacy` includes account data, user content, first-party authentication analytics, and security records already processed by the shared service. It declares no advertising tracking. Account data is linked to the account, so “Data Not Collected” is not accurate.
+
+The current data layer does not use `UserDefaults`, file timestamps, or other required-reason APIs. If settings or reminders later use `@AppStorage`/`UserDefaults`, add the app-only `NSPrivacyAccessedAPICategoryUserDefaults` reason `CA92.1` and verify the compiled archive's privacy report. Do not predeclare APIs merely because a future feature might need them.
+
+The non-exempt-encryption flag is false because this app uses platform-provided HTTPS/Keychain functionality rather than implementing custom encryption. Recheck that determination if the app's encryption or dependencies change. Apple documents ordinary `URLSession` HTTPS as generally exempt from documentation-upload requirements: [encryption export guidance](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations).

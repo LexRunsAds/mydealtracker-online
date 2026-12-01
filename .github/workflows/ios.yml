@@ -1,0 +1,140 @@
+name: iPhone app verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "functions/**"
+      - "tests/backend/**"
+      - ".github/workflows/ios.yml"
+  push:
+    branches:
+      - main
+      - "feature/ezdealtrack-ios-app"
+    paths:
+      - "ios/**"
+      - "functions/**"
+      - "tests/backend/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend contract and isolation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run backend tests
+        run: node --test tests/backend/*.test.mjs
+
+  iphone:
+    name: Native simulator build and tests
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: ios
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify Xcode 26 or newer
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          python3 - <<'PY'
+          import re
+          import subprocess
+          version = subprocess.check_output(["xcodebuild", "-version"], text=True)
+          match = re.search(r"Xcode\s+(\d+)", version)
+          if match is None or int(match.group(1)) < 26:
+              raise SystemExit("This job requires Xcode 26 or later.")
+          PY
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodegen generate --spec project.yml
+          plutil -lint ezDealTrack/Info.plist ezDealTrack/PrivacyInfo.xcprivacy
+
+      - name: Select an available iPhone simulator
+        id: simulator
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          devices = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "--json"], text=True
+          ))["devices"]
+          candidates = []
+          for runtime, entries in devices.items():
+              version = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if version is None or int(version.group(1)) < 26:
+                  continue
+              for device in entries:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      candidates.append((int(version.group(1)), int(version.group(2)),
+                                         "Pro" in device["name"], device["name"], device["udid"]))
+          if not candidates:
+              raise SystemExit("No available iPhone simulator with iOS 26 or newer.")
+          selected = sorted(candidates, reverse=True)[0]
+          print("Testing on " + selected[3])
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("id=" + selected[4] + "\n")
+          PY
+
+      - name: Build and test without signing
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project ezDealTrack.xcodeproj \
+            -scheme ezDealTrack \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/TestResults.xcresult \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Export native test screenshots
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -d build/TestResults.xcresult ]; then
+            mkdir -p build/attachments
+            xcrun xcresulttool export attachments \
+              --path build/TestResults.xcresult \
+              --output-path build/attachments
+          fi
+
+      - name: Save test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezDealTrack-native-test-results
+          path: |
+            ios/build/TestResults.xcresult
+            ios/build/attachments
+          if-no-files-found: warn
+          retention-days: 14

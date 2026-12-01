@@ -1,0 +1,7 @@
+# Generated public website assets; rebuilt by scripts/build-web.mjs.
+/web-dist/
+/ios/build/
+/ios/ezDealTrack.xcodeproj/
+**/xcuserdata/
+**/*.xcuserstate
+.DS_Store
