@@ -6,7 +6,7 @@ Prepared for the first native iPhone release. Requirements reviewed November 30,
 
 | Gate | Required result |
 | --- | --- |
-| Native build | Baseline commit `b684464ef9c1de6ab96fad5c7a2b98ec3bd362e6` passed CI: 29 native unit/API/store, 4 UI, and 20 backend tests. The subsequent logout fix adds a 30th native test and awaits a verified next CI result. Inspect native screenshots and require the final release commit to pass. |
+| Native build | Source commit `42039820a9ffb02ec4a481e3b3a35033f5e31e92` passed [CI](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46574032088): 30 native unit/API/store, 4 UI, and 20 backend tests, with zero failures. Six native screenshots were visually inspected. Any subsequent source change must pass before release. |
 | Physical device | Test production/staging authentication, shared account synchronization, checklist edits, tasks, reminders, accessibility, and deletion on owned iPhones. |
 | Live connectivity | Workspace anonymous GET probes returned HTTP 403 / Cloudflare code 1010. Verify production login and shared-record synchronization with a real iPhone's native HTTP client, and confirm site protections permit legitimate app and reviewer requests. |
 | Shared backend | Existing website authentication is reused. Deploy and verify the new account-deletion endpoint and deal edit-conflict guard with versioned write responses; check account isolation and website compatibility. |
@@ -104,6 +104,8 @@ Initial iPhone release with shared ezDealTrack accounts, sold-deal checklists, d
 Capture the real native app with fictional records. Suggested sequence: Today, Deals, a deal's checklist, Agenda, and Progress. Verify customer names in every image are invented. Use clear captions that describe the screen; avoid unsupported claims about saving a fixed amount of time or increasing sales.
 
 Apple's current specification requires an iPhone with Dynamic Island (medium display) screenshot. Accepted portrait sizes include **1179 × 2556** and **1206 × 2622** pixels; verify the live specification again at upload. The app is configured as iPhone-only, so this version does not need iPad screenshots. Screenshots must not contain an alpha channel. Up to 10 images per device size are supported. [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+
+The verified CI run captured six 1320 × 2868 RGB screenshots on an iPhone 17 Pro Max simulator. They contain fictional records and show Today, Deals, Agenda, Progress, a deal checklist, and sign-in. This large-display preview set does not, by itself, establish that every required App Store screenshot slot is complete; capture the required medium-display set from the release candidate before submission.
 
 The CI artifact contains UI-test screenshots and the `.xcresult` bundle when the native job runs. These are inspection artifacts; review dimensions, appearance, fictional data, and privacy before preparing App Store images. Do not substitute web mockups for actual app screenshots.
 

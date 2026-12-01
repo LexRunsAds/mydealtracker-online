@@ -10,9 +10,9 @@ Use `APP_STORE_RELEASE.md` for the release checklist, listing draft, privacy map
 
 ### Validation record
 
-CI passed for commit `b684464ef9c1de6ab96fad5c7a2b98ec3bd362e6`: **29 native unit/API/store tests, 4 native UI tests, and 20 backend tests**. The native run produced screenshot attachments. These results apply to that commit; they do not establish that production authentication or shared-record synchronization works on an iPhone.
+CI passed for source commit `42039820a9ffb02ec4a481e3b3a35033f5e31e92`: **30 native unit/API/store tests, 4 native UI tests, and 20 backend tests**, with zero failures. The public website build produced 13 assets. The native run used Xcode 26.6 and an iPhone 17 Pro Max simulator, and produced six real 1320 × 2868 RGB screenshots with fictional data. The screenshots were visually inspected, including the corrected brand title, aligned dashboard cards, and pending-first delivery list.
 
-A subsequent logout-handling fix adds a 30th native unit/API/store test. Its next CI result is pending in this record. Verify the final release commit passes CI after all changes.
+[Verified CI run](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46574032088). The immediate-logout/new-login regression test passed. These results apply to the source commit above; a documentation-only follow-up records them. They do not establish production authentication or shared-record synchronization on an iPhone. Require any subsequent source change to pass CI before release.
 
 ## Requirements
 
