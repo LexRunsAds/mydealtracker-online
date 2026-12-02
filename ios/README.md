@@ -12,7 +12,7 @@ Use `APP_STORE_RELEASE.md` for the release checklist, listing draft, privacy map
 
 CI passed for source commit `42039820a9ffb02ec4a481e3b3a35033f5e31e92`: **30 native unit/API/store tests, 4 native UI tests, and 20 backend tests**, with zero failures. The public website build produced 13 assets. The native run used Xcode 26.6 and an iPhone 17 Pro Max simulator, and produced six real 1320 × 2868 RGB screenshots with fictional data. The screenshots were visually inspected, including the corrected brand title, aligned dashboard cards, and pending-first delivery list.
 
-[Verified CI run](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46574032088). The immediate-logout/new-login regression test passed. These results apply to the source commit above; a documentation-only follow-up records them. They do not establish production authentication or shared-record synchronization on an iPhone. Require any subsequent source change to pass CI before release.
+[Verified CI run](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46574032088). The immediate-logout/new-login regression test passed. These results apply to the source commit above and predate the owner-team configuration recorded below. They do not establish production authentication or shared-record synchronization on an iPhone. Require any subsequent source or project configuration change to pass CI before release.
 
 ## Requirements
 
@@ -108,7 +108,9 @@ Demo mode supports UI development and screenshots. For App Review, create a dedi
 
 ## Signing for an owned device and distribution
 
-The initial bundle identifier `com.ezdealtrack.app` is a proposed identifier, not a registration claim. The development team is intentionally empty. In Xcode, select the owner-controlled Apple team under Signing & Capabilities and register/confirm the identifier. Keep the website domain independent from that registration.
+The owner supplied Apple Developer Team ID `BR7BCGPYDR`. Their App Store Connect screenshot confirms the app record **ezDealTrack: Car Sales**, bundle identifier `com.ezdealtrack.app`, numeric Apple app ID `6841740274`, and SKU `ezdealtrack-iphone-001`. The app record is in **Prepare for Submission**. These account details were supplied on December 1, 2026; no signed build or upload is established by them.
+
+`project.yml` sets `DEVELOPMENT_TEAM` to `BR7BCGPYDR` and retains automatic signing. In Xcode, authenticate with the owner-controlled Apple account and select the matching team under Signing & Capabilities. A hosted macOS build is another possible route once authorized signing and upload access is configured securely. The existing simulator workflow continues to pass `CODE_SIGNING_ALLOWED=NO` and does not require signing credentials.
 
 For release builds, use the Release configuration and increase `CURRENT_PROJECT_VERSION` for each upload. Review the final app icon, privacy manifest, permissions, deployment target, and app metadata. Archive and upload through Xcode only after the release gates in `APP_STORE_RELEASE.md` are complete.
 

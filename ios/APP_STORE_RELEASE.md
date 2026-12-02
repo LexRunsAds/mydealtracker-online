@@ -11,8 +11,8 @@ Prepared for the first native iPhone release. Requirements reviewed November 30,
 | Live connectivity | Workspace anonymous GET probes returned HTTP 403 / Cloudflare code 1010. Verify production login and shared-record synchronization with a real iPhone's native HTTP client, and confirm site protections permit legitimate app and reviewer requests. |
 | Shared backend | Existing website authentication is reused. Deploy and verify the new account-deletion endpoint and deal edit-conflict guard with versioned write responses; check account isolation and website compatibility. |
 | Website packaging | Coordinate the Pages build command and `web-dist` output as documented in `README.md`, then verify only public website assets and compiled API routes are served. |
-| Developer identity | Confirm paid Apple Developer membership, account holder, seller identity, team ID, and registered bundle ID. |
-| Signing | Produce and validate an archive with the owner's signing identity. |
+| Developer identity | The owner supplied Team ID `BR7BCGPYDR`; their App Store Connect screenshots confirm app ID `6841740274` and bundle ID `com.ezdealtrack.app`. Confirm the active account's signing access, account holder, and seller identity before distribution. |
+| Signing | The project now selects owner team `BR7BCGPYDR` with automatic signing. Produce and validate an archive using authorized signing access; this configuration is not evidence of a signed build. |
 | Support | `support.html` is drafted. Verify `support@ezdealtrack.com` is monitored, review the page for accuracy, deploy it, and confirm the public URL works. Email delivery/ownership is not verified by source inspection. |
 | Privacy | Native-app privacy/deletion details are drafted in `privacy.html`. Owner must review accuracy, deploy the update, and audit Cloudflare logging/retention and final App Privacy answers. |
 | Account recovery | Clearly disclose the existing lack of password recovery in onboarding. Implement secure recovery before broad launch as a product-quality gate. |
@@ -28,14 +28,16 @@ The live checks were anonymous GET requests to `/api/auth/me`, `/api/deals`, and
 
 Apple's Developer Program currently costs **$99 USD per year**. An individual seller uses the person's legal name; an organization requires a qualifying legal entity and D-U-N-S verification. The owner must complete identity verification, agreements, and membership payment in their own Apple account. The app can be free without a Paid Apps Agreement. [Enrollment requirements](https://developer.apple.com/help/account/membership/program-enrollment/) · [Free and paid agreements](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements)
 
-Confirm these facts before creating the final app record:
+The owner created the App Store Connect record and supplied the identifiers below on December 1, 2026. Their screenshots show **iOS 1.0 — Prepare for Submission**. The subtitle and categories are visible in the form, but saving those edits has not been independently confirmed. Complete the remaining owner inputs before submission:
 
-| Field | Proposed value or required owner input |
+| Field | Confirmed value, prepared value, or required owner input |
 | --- | --- |
-| App name | ezDealTrack: Car Sales |
+| App name | ezDealTrack: Car Sales — confirmed in the created app record |
 | Display name on iPhone | ezDealTrack |
-| Bundle ID | `com.ezdealtrack.app` — proposed; verify and register with the owner team |
-| SKU | `ezdealtrack-iphone-001` — proposed internal identifier |
+| Bundle ID | `com.ezdealtrack.app` — confirmed in the app record and matches the project |
+| Apple app ID | `6841740274` — confirmed in App Store Connect |
+| Apple Developer Team ID | `BR7BCGPYDR` — supplied by the owner and configured in `project.yml` |
+| SKU | `ezdealtrack-iphone-001` — confirmed in the app record |
 | Primary language | English (U.S.) |
 | Primary category | Business |
 | Secondary category | Productivity, if appropriate for the final listing |
@@ -48,7 +50,7 @@ Confirm these facts before creating the final app record:
 | Marketing URL | `https://ezdealtrack.com` |
 | Support URL | `https://ezdealtrack.com/support.html` — page drafted; deploy and verify it before submission |
 
-App Store availability of the name and bundle ID has not been established. Do not put account credentials, signing keys, or review-account passwords into this document or commit them to source control.
+The app record establishes the selected name and bundle ID for this app. It does not establish signing access, a processed upload, or App Review approval. The Team ID and numeric Apple app ID are identifiers, not signing credentials. Do not put account credentials, signing keys, or review-account passwords into this document or commit them to source control.
 
 ## App Store listing draft
 
@@ -159,7 +161,7 @@ The `--demo` launch mode used for automated screenshots contains fictional in-me
 ## TestFlight and submission
 
 1. Confirm all release gates above and choose the actual owner team, registered bundle ID, territories, and seller details.
-2. Create the App Store Connect app record. Supply name, primary language, bundle ID, and SKU.
+2. Use the existing App Store Connect record, Apple app ID `6841740274`, with bundle ID `com.ezdealtrack.app`; do not create a duplicate record. Complete and save its remaining metadata.
 3. Archive the Release build in Xcode 26+ using the owner signing identity; validate and upload it. Increment the build number for each new upload.
 4. Complete App Privacy, the age-rating questionnaire, export-compliance determination, support/policy URLs, screenshots, and review details. Never guess an age rating instead of completing the questionnaire.
 5. Use TestFlight on real iPhones with synthetic data. Verify login persistence, relaunch, logout, account isolation, website/app consistency, failed network requests, delivery dates/timezones, accessibility, and deletion. Initial external TestFlight testing generally requires review; builds expire after 90 days.
