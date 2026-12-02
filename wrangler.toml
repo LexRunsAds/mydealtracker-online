@@ -1,6 +1,6 @@
 name = "mydealtracker-online"
 compatibility_date = "2026-08-18"
-pages_build_output_dir = "."
+pages_build_output_dir = "./web-dist"
 
 [[d1_databases]]
 binding = "DB"
