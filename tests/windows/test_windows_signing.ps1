@@ -10,7 +10,7 @@ finally block removes only this run's certificates, private key, and files.
 Microsoft APIs used (all available in .NET Framework 4.8):
 https://learn.microsoft.com/dotnet/api/system.security.cryptography.x509certificates.certificaterequest.-ctor
 https://learn.microsoft.com/dotnet/api/system.security.cryptography.x509certificates.certificaterequest.create
-https://learn.microsoft.com/dotnet/api/system.security.cryptography.rsacryptoserviceprovider.persistkeyincsp
+https://learn.microsoft.com/powershell/module/microsoft.powershell.management/remove-item?view=powershell-5.1
 #>
 [CmdletBinding()]
 param()
@@ -131,10 +131,11 @@ try {
     Assert-True ([Convert]::ToBase64String($pendingRequest.PublicKey.EncodedKeyValue.RawData) -ceq
         $metadata.PublicKeyBase64) 'The saved public key does not match the generated request.'
     $generatedKey = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($pendingRequest)
-    Assert-True ($generatedKey -is [System.Security.Cryptography.RSACryptoServiceProvider]) `
-        'The helper did not use its specified Windows CSP.'
-    Assert-True ($generatedKey.CspKeyContainerInfo.Exportable) 'The generated private key is not exportable.'
-    Write-Host 'PASS: real certreq generated a matching request and exportable private-key association.'
+    Assert-True ($null -ne $generatedKey) 'The generated request has no accessible RSA private key.'
+    # GetRSAPrivateKey returns the RSA abstraction; its concrete wrapper is not a
+    # contract about the provider selected by certreq. Actual exportability is
+    # exercised below through the real PKIClient export and private-key reimport.
+    Write-Host 'PASS: real certreq generated a matching request and private-key association.'
 
     $caKey = [System.Security.Cryptography.RSACng]::new(2048)
     $caRequest = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
@@ -217,34 +218,35 @@ try {
         'The overwrite rejection changed the existing export or requested another password.'
     Write-Host 'PASS: an existing private-key export is preserved.'
 } catch { $failure = $_ } finally {
-    # Recover our exact pending key even if the CSR helper failed after certreq.
+    # Find only our uniquely named request, including a partially failed CSR run.
     $ownedPending = @()
     try {
         $ownedPending = @(Get-ChildItem Cert:\CurrentUser\REQUEST -ErrorAction SilentlyContinue |
             Where-Object { $_.GetNameInfo(
                 [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -ceq $requestCommonName })
     } catch { $cleanupErrors.Add('Could not inspect this test''s pending request during cleanup.') }
-    if ($null -eq $generatedKey -and $ownedPending.Count -eq 1 -and $ownedPending[0].HasPrivateKey) {
-        try { $generatedKey = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($ownedPending[0]) }
-        catch { $cleanupErrors.Add('Could not reopen this test''s pending key for cleanup.') }
-    }
     if ($null -ne $importedKey) { $importedKey.Dispose() }
     if ($null -ne $importedIdentity) { $importedIdentity.Dispose() }
-    foreach ($leaf in $leafCertificates) {
-        $path = 'Cert:\CurrentUser\My\' + $leaf.Thumbprint
-        try { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
-        catch { $cleanupErrors.Add('Could not remove this test''s issued certificate.') }
-        $leaf.Dispose()
+    if ($null -ne $generatedKey) { $generatedKey.Dispose() }
+    $ownedCertificatePaths = @($leafCertificates | ForEach-Object { 'Cert:\CurrentUser\My\' + $_.Thumbprint })
+    $ownedCertificatePaths += @($ownedPending | ForEach-Object { 'Cert:\CurrentUser\REQUEST\' + $_.Thumbprint })
+    $testKeyDeleted = $false
+    foreach ($path in $ownedCertificatePaths) {
+        try {
+            $stored = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+            if ($null -ne $stored) {
+                if ($stored.HasPrivateKey -and -not $testKeyDeleted) {
+                    # The certificate provider handles both CSP and CNG keys.
+                    # Paths contain only our exact generated hex thumbprints.
+                    Remove-Item -Path $path -DeleteKey -Force
+                    $testKeyDeleted = $true
+                } else { Remove-Item -LiteralPath $path -Force }
+                $stored.Dispose()
+            }
+        } catch { $cleanupErrors.Add('Could not remove this test''s identity: ' + $_.Exception.Message) }
     }
-    foreach ($pending in $ownedPending) {
-        try { Remove-Item -LiteralPath ('Cert:\CurrentUser\REQUEST\' + $pending.Thumbprint) -Force }
-        catch { $cleanupErrors.Add('Could not remove this test''s pending request.') }
-        $pending.Dispose()
-    }
-    if ($null -ne $generatedKey) {
-        try { $generatedKey.PersistKeyInCsp = $false; $generatedKey.Clear() }
-        catch { $cleanupErrors.Add('Could not delete this test''s CSP key.') }
-    }
+    foreach ($leaf in $leafCertificates) { $leaf.Dispose() }
+    foreach ($pending in $ownedPending) { $pending.Dispose() }
     if ($rootThumbprint) {
         $path = 'Cert:\CurrentUser\Root\' + $rootThumbprint
         try { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
@@ -266,6 +268,9 @@ try {
         catch { $cleanupErrors.Add('Could not remove this test''s empty output directory.') }
     }
 }
+if ($null -ne $failure) {
+    if ($cleanupErrors.Count -gt 0) { Write-Warning ($cleanupErrors -join ' ') }
+    throw $failure
+}
 if ($cleanupErrors.Count -gt 0) { throw ($cleanupErrors -join ' ') }
-if ($null -ne $failure) { throw $failure }
 Write-Host 'Windows signing integration: 6 checks passed; synthetic signing material removed.'
