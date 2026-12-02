@@ -127,8 +127,20 @@ final class ezDealTrackUITests: XCTestCase {
     private func selectTab(_ title: String, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[title]
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        wait(for: tab, matching: NSPredicate(format: "exists == true AND hittable == true"), timeout: 20)
         tab.tap()
-        wait(for: tab, matching: NSPredicate(format: "selected == true"))
+        // The workflow can continue only once its destination is interactive.
+        // A stable screen identifier also verifies which tab actually opened.
+        let screenIdentifiers = [
+            "Today": "todayScreen", "Deals": "dealsScreen",
+            "Agenda": "agendaScreen", "Progress": "progressScreen"
+        ]
+        guard let identifier = screenIdentifiers[title] else {
+            XCTFail("Unknown workspace tab: \(title)")
+            return
+        }
+        wait(for: app.scrollViews[identifier],
+             matching: NSPredicate(format: "exists == true AND hittable == true"), timeout: 20)
     }
 
     @MainActor
@@ -183,9 +195,9 @@ final class ezDealTrackUITests: XCTestCase {
     }
 
     @MainActor
-    private func wait(for element: XCUIElement, matching predicate: NSPredicate) {
+    private func wait(for element: XCUIElement, matching predicate: NSPredicate, timeout: TimeInterval = 10) {
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: timeout), .completed,
                        "Expected UI state did not settle: \(predicate.predicateFormat)")
     }
 

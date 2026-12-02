@@ -12,7 +12,7 @@ Prepared for the first native iPhone release. Requirements reviewed November 30,
 | Shared backend | Existing website authentication is reused. Deploy and verify the new account-deletion endpoint and deal edit-conflict guard with versioned write responses; check account isolation and website compatibility. |
 | Website packaging | Coordinate the Pages build command and `web-dist` output as documented in `README.md`, then verify only public website assets and compiled API routes are served. |
 | Developer identity | The owner supplied Team ID `BR7BCGPYDR`; their App Store Connect screenshots confirm app ID `6841740274` and bundle ID `com.ezdealtrack.app`. Confirm the active account's signing access, account holder, and seller identity before distribution. |
-| Signing | The project now selects owner team `BR7BCGPYDR` with automatic signing. Produce and validate an archive using authorized signing access; this configuration is not evidence of a signed build. |
+| Signing | The project selects owner team `BR7BCGPYDR`. The owner uses Windows; `WINDOWS_RELEASE.md` and the manual GitHub macOS release workflow prepare a route using a reusable Apple Distribution identity, App Store profile, and upload API key. Real signing credentials and the first signed upload remain unverified. |
 | Support | `support.html` is drafted. Verify `support@ezdealtrack.com` is monitored, review the page for accuracy, deploy it, and confirm the public URL works. Email delivery/ownership is not verified by source inspection. |
 | Privacy | Native-app privacy/deletion details are drafted in `privacy.html`. Owner must review accuracy, deploy the update, and audit Cloudflare logging/retention and final App Privacy answers. |
 | Account recovery | Clearly disclose the existing lack of password recovery in onboarding. Implement secure recovery before broad launch as a product-quality gate. |
@@ -51,6 +51,8 @@ The owner created the App Store Connect record and supplied the identifiers belo
 | Support URL | `https://ezdealtrack.com/support.html` — page drafted; deploy and verify it before submission |
 
 The app record establishes the selected name and bundle ID for this app. It does not establish signing access, a processed upload, or App Review approval. The Team ID and numeric Apple app ID are identifiers, not signing credentials. Do not put account credentials, signing keys, or review-account passwords into this document or commit them to source control.
+
+The owner confirmed that only a Windows PC is available. Follow [Windows release setup](WINDOWS_RELEASE.md) to prepare signing assets on that PC and use GitHub's hosted Mac for the build/upload. The workflow is manual, restricted to main, requires successful verification of its exact source commit, and does not submit App Review or release publicly. API access, encrypted environment secrets, and the first signed execution still need to be completed.
 
 ## App Store listing draft
 
@@ -162,7 +164,7 @@ The `--demo` launch mode used for automated screenshots contains fictional in-me
 
 1. Confirm all release gates above and choose the actual owner team, registered bundle ID, territories, and seller details.
 2. Use the existing App Store Connect record, Apple app ID `6841740274`, with bundle ID `com.ezdealtrack.app`; do not create a duplicate record. Complete and save its remaining metadata.
-3. Archive the Release build in Xcode 26+ using the owner signing identity; validate and upload it. Increment the build number for each new upload.
+3. Archive the Release build in Xcode 26+ using the owner signing identity, either locally or through the prepared Windows/GitHub workflow; validate and upload it. Increment the build number for each new upload. The hosted workflow must exist on main, and that exact commit must have passed its backend/native checks. Align the App Store version with the build's `1.0.0` marketing version.
 4. Complete App Privacy, the age-rating questionnaire, export-compliance determination, support/policy URLs, screenshots, and review details. Never guess an age rating instead of completing the questionnaire.
 5. Use TestFlight on real iPhones with synthetic data. Verify login persistence, relaunch, logout, account isolation, website/app consistency, failed network requests, delivery dates/timezones, accessibility, and deletion. Initial external TestFlight testing generally requires review; builds expire after 90 days.
 6. Select the tested build in the app version, choose **Add for Review**, and then **Submit for Review**. Adding to a draft review submission alone does not send it to Apple.

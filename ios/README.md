@@ -16,7 +16,7 @@ CI passed for source commit `42039820a9ffb02ec4a481e3b3a35033f5e31e92`: **30 nat
 
 ## Requirements
 
-- A Mac running an OS supported by Xcode 26 or newer.
+- A macOS build environment supported by Xcode 26 or newer. Windows users can use the GitHub-hosted macOS release workflow described in `WINDOWS_RELEASE.md`.
 - Xcode 26 or newer with an installed iOS simulator runtime.
 - XcodeGen 2.44 or newer to generate the project from `project.yml`.
 - iPhone running iOS 17 or newer for physical-device testing.
@@ -74,13 +74,15 @@ open build/TestResults.xcresult
 
 Use a fresh result-bundle path for a subsequent run, because `xcodebuild` does not overwrite an existing result bundle. UI tests use `--demo` and `--uitesting` launch arguments with fictional data. Screenshots attached by the tests are preserved in the result bundle. A demo screenshot is not evidence that production login, synchronization, or account deletion has been tested.
 
-The repository workflow runs the same simulator test scheme on GitHub's `macos-26` image, selects an available iPhone running iOS 26+, and retains test results and exported screenshot attachments for 14 days. Its separate Node 24 job runs:
+The repository workflow runs the same simulator test scheme on GitHub's `macos-26` image, selects an available medium-display Dynamic Island iPhone running iOS 26+ for Apple's required screenshot slot, and retains test results and exported screenshot attachments for 14 days. Verify the exported PNG dimensions before upload. Its separate Node 24 job runs:
 
 ```bash
 node --test tests/backend/*.test.mjs
 ```
 
 The backend tests need no npm dependencies. They use Node's built-in SQLite with synthetic records. See [GitHub's supported runner images](https://github.com/actions/runner-images) and [macOS 26 image inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md).
+
+That job also runs `python3 -m unittest discover -s tests/ios-release -p 'test_*.py'` and parses the Windows signing helpers with PowerShell. The Python tests cover rejected signing profiles, source/verification mismatches, build-number validation, and cleanup ownership. PowerShell syntax parsing does not execute Windows certificate tools or prove Apple certificate issuance.
 
 ## Accounts and data
 
@@ -110,11 +112,21 @@ Demo mode supports UI development and screenshots. For App Review, create a dedi
 
 The owner supplied Apple Developer Team ID `BR7BCGPYDR`. Their App Store Connect screenshot confirms the app record **ezDealTrack: Car Sales**, bundle identifier `com.ezdealtrack.app`, numeric Apple app ID `6841740274`, and SKU `ezdealtrack-iphone-001`. The app record is in **Prepare for Submission**. These account details were supplied on December 1, 2026; no signed build or upload is established by them.
 
-`project.yml` sets `DEVELOPMENT_TEAM` to `BR7BCGPYDR` and retains automatic signing. In Xcode, authenticate with the owner-controlled Apple account and select the matching team under Signing & Capabilities. A hosted macOS build is another possible route once authorized signing and upload access is configured securely. The existing simulator workflow continues to pass `CODE_SIGNING_ALLOWED=NO` and does not require signing credentials.
+`project.yml` sets `DEVELOPMENT_TEAM` to `BR7BCGPYDR` and retains automatic signing for local Xcode use. In Xcode, authenticate with the owner-controlled Apple account and select the matching team under Signing & Capabilities. The hosted release workflow overrides signing to use the owner's reusable Apple Distribution identity and matching App Store profile. The simulator workflow continues to pass `CODE_SIGNING_ALLOWED=NO` and does not require signing credentials.
 
-For release builds, use the Release configuration and increase `CURRENT_PROJECT_VERSION` for each upload. Review the final app icon, privacy manifest, permissions, deployment target, and app metadata. Archive and upload through Xcode only after the release gates in `APP_STORE_RELEASE.md` are complete.
+For release builds, use the Release configuration and increase `CURRENT_PROJECT_VERSION` for each upload. Review the final app icon, privacy manifest, permissions, deployment target, and app metadata. Upload a candidate for TestFlight, then complete live-backend and physical-device validation before App Review. The release checklist in `APP_STORE_RELEASE.md` records the remaining work.
 
 There are no signing certificates, provisioning profiles, App Store API keys, passwords, or production session tokens in this repository configuration.
+
+### Uploading from Windows through GitHub
+
+See [Windows release setup](WINDOWS_RELEASE.md). The owner confirmed that only a Windows PC is available. The prepared workflow `.github/workflows/ios-release.yml` runs Xcode on GitHub's `macos-26` runner, with a manually supplied build number from 1 to 9999.
+
+The workflow runs only from `main` in the owner repository, checks out the immutable run SHA, and requires successful backend/native verification for that exact main commit. Either a push or a manually started `iPhone app verification` run on main can satisfy this requirement; PR merge-ref runs cannot. The separate `app-store` environment supplies the signing identity, profile, and upload API key only to the steps that need them. Configure that environment to permit main before adding its secrets.
+
+The Windows helpers use `certreq` and PowerShell's certificate tools to prepare a CSR and export a password-protected distribution identity on the owner's PC. They do not need a Mac, and no private key belongs in this repository or chat. The release script checks the profile's team, exact app identifier, expiration, distribution entitlements, and signing certificate, verifies the device archive, then uploads it for Apple's processing. Temporary runner signing material is removed without revoking Apple's server-side certificate or profile.
+
+This workflow has not yet signed or uploaded an app: its real Apple credentials still need to be configured. It also must be merged onto the default branch before GitHub permits manual dispatch. Coordinate that merge with the Cloudflare website packaging changes below. An upload does not submit App Review or publish the app.
 
 ## Website packaging
 

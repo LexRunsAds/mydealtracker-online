@@ -8,10 +8,13 @@ on:
       - "ios/ezDealTrackTests/**"
       - "ios/ezDealTrackUITests/**"
       - "ios/project.yml"
+      - "ios/scripts/**"
+      - "tests/ios-release/**"
       - "functions/**"
       - "tests/backend/**"
       - "scripts/build-web.mjs"
       - ".github/workflows/ios.yml"
+      - ".github/workflows/ios-release.yml"
   push:
     branches:
       - main
@@ -20,10 +23,13 @@ on:
       - "ios/ezDealTrackTests/**"
       - "ios/ezDealTrackUITests/**"
       - "ios/project.yml"
+      - "ios/scripts/**"
+      - "tests/ios-release/**"
       - "functions/**"
       - "tests/backend/**"
       - "scripts/build-web.mjs"
       - ".github/workflows/ios.yml"
+      - ".github/workflows/ios-release.yml"
 
 permissions:
   contents: read
@@ -46,6 +52,22 @@ jobs:
         run: node --test tests/backend/*.test.mjs
       - name: Build the public website bundle
         run: node scripts/build-web.mjs
+      - name: Check release validation rules
+        run: python3 -m unittest discover -s tests/ios-release -p 'test_*.py' -v
+      - name: Parse the Windows signing helpers
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem ios/scripts/*.ps1 | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error $_.Message -ErrorAction Continue }
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
 
   iphone:
     name: Native simulator build and tests
@@ -81,7 +103,7 @@ jobs:
           xcodegen generate --spec project.yml
           plutil -lint ezDealTrack/Info.plist ezDealTrack/PrivacyInfo.xcprivacy
 
-      - name: Select an available iPhone simulator
+      - name: Select an iPhone for the required App Store screenshot size
         id: simulator
         run: |
           set -euo pipefail
@@ -94,16 +116,23 @@ jobs:
               ["xcrun", "simctl", "list", "devices", "available", "--json"], text=True
           ))["devices"]
           candidates = []
+          # These Dynamic Island models provide Apple's required medium-display
+          # screenshots (1179x2556 or 1206x2622), captured from the real app.
+          medium_display_models = {
+              "iPhone 18 Pro": 8, "iPhone 17 Pro": 7, "iPhone 17": 6,
+              "iPhone 16 Pro": 5, "iPhone 16": 4,
+              "iPhone 15 Pro": 3, "iPhone 15": 2, "iPhone 14 Pro": 1,
+          }
           for runtime, entries in devices.items():
               version = re.search(r"iOS-(\d+)-(\d+)", runtime)
               if version is None or int(version.group(1)) < 26:
                   continue
               for device in entries:
-                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                  if device.get("isAvailable") and device["name"] in medium_display_models:
                       candidates.append((int(version.group(1)), int(version.group(2)),
-                                         "Pro" in device["name"], device["name"], device["udid"]))
+                                         medium_display_models[device["name"]], device["name"], device["udid"]))
           if not candidates:
-              raise SystemExit("No available iPhone simulator with iOS 26 or newer.")
+              raise SystemExit("No available medium-display Dynamic Island iPhone with iOS 26 or newer.")
           selected = sorted(candidates, reverse=True)[0]
           print("Testing on " + selected[3])
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
