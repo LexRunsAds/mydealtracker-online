@@ -4,7 +4,8 @@ Exercises the real Windows CSR/export helpers with a synthetic, one-hour signing
 identity. Run only on a disposable GitHub-hosted Windows runner with Windows
 PowerShell 5.1. No Apple services, credentials, or uploaded artifacts are used.
 
-The temporary CA's PUBLIC certificate is trusted only in CurrentUser\Root. The
+The temporary CA's PUBLIC certificate is trusted in LocalMachine\Root on this
+disposable runner, avoiding CurrentUser\Root's interactive trust dialog. The
 finally block removes only this run's certificates, private key, and files.
 
 Microsoft APIs used (all available in .NET Framework 4.8):
@@ -25,6 +26,11 @@ if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5 -or
     $PSVersionTable.PSVersion.Minor -lt 1) {
     throw 'Run this integration test with shell: powershell (Windows PowerShell 5.1).'
+}
+$principal = [Security.Principal.WindowsPrincipal]::new(
+    [Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'The disposable hosted Windows runner must have its default administrator privileges.'
 }
 $null = [System.Security.Cryptography.X509Certificates.CertificateRequest]
 
@@ -152,14 +158,16 @@ try {
         [DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(2))
     $caPublicCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
         $caCertificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
-    Assert-True (-not (Test-Path -LiteralPath ('Cert:\CurrentUser\Root\' + $caPublicCertificate.Thumbprint))) `
+    Assert-True (-not (Test-Path -LiteralPath ('Cert:\LocalMachine\Root\' + $caPublicCertificate.Thumbprint))) `
         'A synthetic root unexpectedly already exists.'
     $rootThumbprint = $caPublicCertificate.Thumbprint
-    $rootStore = [System.Security.Cryptography.X509Certificates.X509Store]::new('Root', 'CurrentUser')
+    Write-Host 'CHECK: installing this run''s synthetic public root on the disposable runner.'
+    $rootStore = [System.Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
     try {
         $rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
         $rootStore.Add($caPublicCertificate)
     } finally { $rootStore.Close() }
+    Write-Host 'CHECK: temporary root installed; checking certificate validation and export.'
     $issuerGenerator = [System.Security.Cryptography.X509Certificates.X509SignatureGenerator]::CreateForRSA(
         $caKey, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
 
@@ -188,6 +196,7 @@ try {
     [IO.File]::WriteAllBytes($matchingPath, $matchingLeaf.Export(
         [System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
     $prompts = [pscustomobject]@{ Count = 0; Password = $testPassword }
+    Write-Host 'CHECK: accepting the matching certificate and exporting its private identity.'
     Invoke-TestExport $matchingPath $requestFolder $prompts
     Assert-True ($prompts.Count -eq 2) 'The export did not request and confirm a hidden password.'
     $p12Path = Join-Path $requestFolder 'AppleDistribution.p12'
@@ -248,7 +257,7 @@ try {
     foreach ($leaf in $leafCertificates) { $leaf.Dispose() }
     foreach ($pending in $ownedPending) { $pending.Dispose() }
     if ($rootThumbprint) {
-        $path = 'Cert:\CurrentUser\Root\' + $rootThumbprint
+        $path = 'Cert:\LocalMachine\Root\' + $rootThumbprint
         try { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
         catch { $cleanupErrors.Add('Could not remove this test''s public root certificate.') }
     }

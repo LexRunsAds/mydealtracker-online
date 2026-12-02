@@ -4,7 +4,7 @@ This guide prepares the Apple signing files on your Windows PC and uses a GitHub
 
 The release workflow is **Upload iPhone app to App Store Connect**, defined in `.github/workflows/ios-release.yml`. It runs only when started manually from `main`. It uploads a signed build to App Store Connect; it does **not** submit the app for App Review, publish it, or deploy the website.
 
-**Current status:** signing credentials have not been configured or tested by this guide. No successful signed archive, Apple-processed upload, TestFlight installation, or public release is established. The earlier 54 passing simulator/backend tests in [README.md](README.md) do not establish those results. The first real Windows certificate setup and signed upload remain to be verified.
+**Current status:** signing credentials have not been configured or tested by this guide. No successful signed archive, Apple-processed upload, TestFlight installation, or public release is established. The 91 passing native/backend/release-validation tests in [README.md](README.md) do not establish those results. The first real Windows certificate setup and signed upload remain to be verified. Approved API access and an upload key have not yet been verified.
 
 ## The account and app to use
 
@@ -33,6 +33,8 @@ You can do this first while the release code is being reviewed.
 
 Apple reviews access requests individually and does not promise an approval time. The word “Team” does not mean you must enroll as a company; the current access instructions apply to the Account Holder. [Apple: API access](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/)
 
+If the page already says approval is pending, do not submit another request. The certificate and profile preparation in sections 3–5 can proceed while the API request is pending; return to section 2 after approval.
+
 ## 2. Create the upload API key
 
 1. On the same page, select **Team Keys → Generate API Key**. If a key already exists, use **+** to add a dedicated key.
@@ -51,7 +53,7 @@ Use the **Team Keys** page for this guide. **Edit Profile → Individual API Key
 
 Use **Windows PowerShell 5.1 or later** on the same Windows user account for both helper scripts. They use Windows' built-in certificate tools; administrator access and OpenSSL are not required. The private signing key is created in your Windows user certificate/key storage.
 
-Obtain the reviewed repository version containing these files. After the release changes are merged, GitHub's **Code → Download ZIP** on `main` is sufficient; extract the ZIP, open **Windows PowerShell**, and change to the extracted repository folder. Replace the example path with your actual folder:
+Obtain the reviewed repository version containing these files. While [PR #5](https://github.com/LexRunsAds/mydealtracker-online/pull/5) is open, choose the **feature/ezdealtrack-ios-app** branch and use **Code → Download ZIP**; after merge, use `main`. Extract the ZIP, open **Windows PowerShell**, and change to the extracted repository folder. Replace the example path with your actual folder; the ZIP folder name depends on the selected branch:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Users\YOUR-NAME\Downloads\mydealtracker-online-main'

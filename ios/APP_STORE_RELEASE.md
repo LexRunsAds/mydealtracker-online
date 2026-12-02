@@ -1,18 +1,19 @@
 # ezDealTrack App Store release packet
 
-Prepared for the first native iPhone release. Requirements reviewed November 30, 2026. This packet is a draft for a real, tested build; it is not evidence of App Store submission or approval.
+Prepared for the first native iPhone release. Apple account details, the Windows upload route, and screenshot requirements were updated December 1, 2026. This packet is a draft for a real, tested build; it is not evidence of App Store submission or approval.
 
 ## Release status
 
 | Gate | Required result |
 | --- | --- |
-| Native build | Source commit `42039820a9ffb02ec4a481e3b3a35033f5e31e92` passed [CI](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46574032088): 30 native unit/API/store, 4 UI, and 20 backend tests, with zero failures. Six native screenshots were visually inspected. Any subsequent source change must pass before release. |
+| Native build | Source commit `43e4d1ca98f3eb9bc577193968067bfd52fddc14` passed [CI](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46789182187): 30 native unit/API/store, 4 UI, 20 backend, and 37 release-validation tests, with zero failures. Six 1206 × 2622 RGB native screenshots were visually inspected. Any subsequent source change must pass before release. |
 | Physical device | Test production/staging authentication, shared account synchronization, checklist edits, tasks, reminders, accessibility, and deletion on owned iPhones. |
 | Live connectivity | Workspace anonymous GET probes returned HTTP 403 / Cloudflare code 1010. Verify production login and shared-record synchronization with a real iPhone's native HTTP client, and confirm site protections permit legitimate app and reviewer requests. |
 | Shared backend | Existing website authentication is reused. Deploy and verify the new account-deletion endpoint and deal edit-conflict guard with versioned write responses; check account isolation and website compatibility. |
-| Website packaging | Coordinate the Pages build command and `web-dist` output as documented in `README.md`, then verify only public website assets and compiled API routes are served. |
+| Website packaging | The current configuration uses the repository root as the Pages output. Before merging, coordinate the Pages build command and `web-dist` output as documented in `README.md`, then verify only public website assets and compiled API routes are served. |
 | Developer identity | The owner supplied Team ID `BR7BCGPYDR`; their App Store Connect screenshots confirm app ID `6841740274` and bundle ID `com.ezdealtrack.app`. Confirm the active account's signing access, account holder, and seller identity before distribution. |
 | Signing | The project selects owner team `BR7BCGPYDR`. The owner uses Windows; `WINDOWS_RELEASE.md` and the manual GitHub macOS release workflow prepare a route using a reusable Apple Distribution identity, App Store profile, and upload API key. Real signing credentials and the first signed upload remain unverified. |
+| Upload API access | Approved API access and an upload key have not been verified. The Account Holder should check **Users and Access → Integrations → App Store Connect API** and request access if required. |
 | Support | `support.html` is drafted. Verify `support@ezdealtrack.com` is monitored, review the page for accuracy, deploy it, and confirm the public URL works. Email delivery/ownership is not verified by source inspection. |
 | Privacy | Native-app privacy/deletion details are drafted in `privacy.html`. Owner must review accuracy, deploy the update, and audit Cloudflare logging/retention and final App Privacy answers. |
 | Account recovery | Clearly disclose the existing lack of password recovery in onboarding. Implement secure recovery before broad launch as a product-quality gate. |
@@ -109,7 +110,7 @@ Capture the real native app with fictional records. Suggested sequence: Today, D
 
 Apple's current specification requires an iPhone with Dynamic Island (medium display) screenshot. Accepted portrait sizes include **1179 × 2556** and **1206 × 2622** pixels; verify the live specification again at upload. The app is configured as iPhone-only, so this version does not need iPad screenshots. Screenshots must not contain an alpha channel. Up to 10 images per device size are supported. [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 
-The verified CI run captured six 1320 × 2868 RGB screenshots on an iPhone 17 Pro Max simulator. They contain fictional records and show Today, Deals, Agenda, Progress, a deal checklist, and sign-in. This large-display preview set does not, by itself, establish that every required App Store screenshot slot is complete; capture the required medium-display set from the release candidate before submission.
+The verified [CI run 46789182187](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46789182187) captured six **1206 × 2622 RGB screenshots** on an iPhone 17 Pro simulator running iOS 26.5. Each original PNG was inspected and verified to have no alpha channel or transparency. They contain fictional records and show Today, Deals, Agenda, Progress, a deal checklist, and sign-in. This medium-display set meets the current iPhone dimensions; upload the PNGs into the corresponding App Store Connect screenshot slot and verify they match the eventual submitted build. The earlier 1320 × 2868 large-display set remains a preview from an older verified commit.
 
 The CI artifact contains UI-test screenshots and the `.xcresult` bundle when the native job runs. These are inspection artifacts; review dimensions, appearance, fictional data, and privacy before preparing App Store images. Do not substitute web mockups for actual app screenshots.
 

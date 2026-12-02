@@ -4,15 +4,15 @@ Native SwiftUI client for the existing ezDealTrack service. The app uses the web
 
 ## Build status and release boundary
 
-The iPhone app has a passing unsigned simulator build at the commit recorded below. Apple signing, physical-device validation, TestFlight, review, and release remain before public distribution. The included workflow builds and tests an **unsigned simulator app**; it does not deploy the website or upload to Apple.
+The iPhone app has a passing unsigned simulator build at the commit recorded below. Apple signing, physical-device validation, TestFlight, review, and release remain before public distribution. The verification workflow builds and tests an **unsigned simulator app**; the separate manual release workflow is described under Windows uploading below.
 
 Use `APP_STORE_RELEASE.md` for the release checklist, listing draft, privacy mapping, and owner-specific information still needed.
 
 ### Validation record
 
-CI passed for source commit `42039820a9ffb02ec4a481e3b3a35033f5e31e92`: **30 native unit/API/store tests, 4 native UI tests, and 20 backend tests**, with zero failures. The public website build produced 13 assets. The native run used Xcode 26.6 and an iPhone 17 Pro Max simulator, and produced six real 1320 × 2868 RGB screenshots with fictional data. The screenshots were visually inspected, including the corrected brand title, aligned dashboard cards, and pending-first delivery list.
+CI passed for source commit `43e4d1ca98f3eb9bc577193968067bfd52fddc14`: **30 native unit/API/store tests, 4 native UI tests, 20 backend tests, and 37 release-validation tests**, with zero failures. The public website build produced 13 assets, and both Windows signing helpers passed PowerShell syntax parsing. The native run used Xcode 26.6 and an iPhone 17 Pro simulator running iOS 26.5, and produced six real **1206 × 2622 RGB screenshots** with fictional data. Each screenshot was visually inspected and checked for the required dimensions and absence of transparency. The images cover Today, Deals, Agenda, Progress, a deal checklist, and sign-in.
 
-[Verified CI run](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46574032088). The immediate-logout/new-login regression test passed. These results apply to the source commit above and predate the owner-team configuration recorded below. They do not establish production authentication or shared-record synchronization on an iPhone. Require any subsequent source or project configuration change to pass CI before release.
+[Verified CI run](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46789182187) · [Original screenshots and native result bundle](https://github.com/LexRunsAds/mydealtracker-online/actions/runs/46789182187/artifacts/15560962151). The immediate-logout/new-login regression and create/search UI workflow both passed. These results include the owner-team configuration and release scripts at the source commit above. They do not establish production authentication, shared-record synchronization on an iPhone, or real Apple signing. Require any subsequent source or project configuration change to pass CI before release.
 
 ## Requirements
 
@@ -84,6 +84,8 @@ The backend tests need no npm dependencies. They use Node's built-in SQLite with
 
 That job also runs `python3 -m unittest discover -s tests/ios-release -p 'test_*.py'` and parses the Windows signing helpers with PowerShell. The Python tests cover rejected signing profiles, source/verification mismatches, build-number validation, and cleanup ownership. PowerShell syntax parsing does not execute Windows certificate tools or prove Apple certificate issuance.
 
+The separate `Windows signing helper verification` workflow exercises the real CSR and export helpers on a disposable GitHub-hosted Windows runner using a temporary synthetic certificate. It checks key association, protected export, wrong-team/key/password rejection, and preservation of an existing export, then removes its own temporary signing material. Run this integration test only in that hosted workflow, never on the owner's PC. A successful synthetic check still does not establish Apple issuance or a signed Mac upload.
+
 ## Accounts and data
 
 The native client talks to the HTTPS API on `https://ezdealtrack.com`. All authorization remains on the server. D1 credentials must never be embedded in an app bundle.
@@ -99,6 +101,8 @@ Password reset/account recovery is not currently implemented by the service. Kee
 ### Production connection check remains open
 
 Anonymous GET probes from the development workspace to `/api/auth/me`, `/api/deals`, and `/privacy.html` returned **HTTP 403 with Cloudflare error code 1010**. This environment could not verify those live URLs. That result does not establish that the website is broken or that ordinary app clients are blocked. No production writes were attempted.
+
+Anonymous requests to the PR preview's `/api/auth/me` and `/ios/README.md` also returned HTTP 403 from this workspace. The live preview and source-file exclusion remain unverified here. Resolve website packaging before merging, as described below, and verify that native source and test files are not served as public assets.
 
 Before TestFlight/public release, test the real iPhone's native HTTP client against the deployed service: sign in, load existing records, save a synthetic deal, confirm the update on the website, refresh an update made on the website, and test the deployed account-deletion flow with a disposable account. Confirm the site's protections allow legitimate native app and App Review requests. Simulator demo tests and mocked API tests do not replace this check.
 
