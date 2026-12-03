@@ -35,6 +35,8 @@ targets:
         buildPhase: resources
     settings:
       base:
+        # Override XcodeGen's target preset (iPhone + iPad).
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.ezdealtrack.app
         PRODUCT_NAME: ezDealTrack
         PRODUCT_MODULE_NAME: ezDealTrack
