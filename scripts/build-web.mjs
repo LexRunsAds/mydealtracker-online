@@ -26,20 +26,29 @@ export async function buildWeb({ sourceDir = repositoryRoot } = {}) {
   const root = resolve(sourceDir);
   const outputDir = join(root, "web-dist");
 
-  // Check every required input before replacing a previous build.
+  // support.html arrives with the app release; bootstrap must also build main.
+  // No other missing asset is optional. Validate before replacing prior output.
+  const publicFiles = [];
   for (const name of PUBLIC_FILES) {
-    const source = await lstat(join(root, name));
+    let source;
+    try {
+      source = await lstat(join(root, name));
+    } catch (error) {
+      if (name === "support.html" && error.code === "ENOENT") continue;
+      throw error;
+    }
     if (!source.isFile() || source.isSymbolicLink()) {
       throw new Error(`Expected a regular public asset: ${name}`);
     }
+    publicFiles.push(name);
   }
 
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
-  for (const name of PUBLIC_FILES) {
+  for (const name of publicFiles) {
     await copyFile(join(root, name), join(outputDir, name));
   }
-  return { outputDir, fileCount: PUBLIC_FILES.length };
+  return { outputDir, fileCount: publicFiles.length };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
