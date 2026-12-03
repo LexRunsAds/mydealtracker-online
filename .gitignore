@@ -1,0 +1,17 @@
+# Generated public website assets; rebuilt by scripts/build-web.mjs.
+/web-dist/
+/ios/build/
+/ios/ezDealTrack.xcodeproj/
+**/xcuserdata/
+**/*.xcuserstate
+.DS_Store
+
+# Apple signing material belongs in the owner's certificate store / encrypted secrets.
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.certSigningRequest
+*.signing-request.json
+__pycache__/
+*.pyc

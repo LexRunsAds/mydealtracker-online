@@ -1,0 +1,37 @@
+name: Windows signing helper verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/scripts/*.ps1"
+      - "tests/windows/**"
+      - ".github/workflows/windows-signing.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/scripts/*.ps1"
+      - "tests/windows/**"
+      - ".github/workflows/windows-signing.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-signing-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-signing:
+    name: Windows certificate request and identity export
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Exercise both helpers with a temporary test certificate
+        timeout-minutes: 3
+        shell: powershell
+        run: .\tests\windows\test_windows_signing.ps1

@@ -1,0 +1,85 @@
+name: Upload iPhone app to App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build number, 1–9999; increase for each accepted upload"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezdealtrack-app-store-upload
+  cancel-in-progress: false
+
+env:
+  BUILD_NUMBER: ${{ inputs.build_number }}
+
+jobs:
+  preflight:
+    name: Verify release source
+    if: github.repository == 'LexRunsAds/mydealtracker-online' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require passing verification of this exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ios/scripts/release.py preflight
+
+  upload:
+    name: Sign and upload iPhone app
+    needs: preflight
+    if: github.repository == 'LexRunsAds/mydealtracker-online' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    environment: app-store
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Confirm the immutable checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec ios/project.yml
+          plutil -lint ios/ezDealTrack/Info.plist ios/ezDealTrack/PrivacyInfo.xcprivacy
+      - name: Install and validate the Apple Distribution identity
+        env:
+          APPLE_DISTRIBUTION_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: python3 ios/scripts/release.py prepare
+      - name: Archive and verify the signed iPhone app
+        run: python3 ios/scripts/release.py archive
+      - name: Upload for App Store Connect processing
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: python3 ios/scripts/release.py upload
+      - name: Remove temporary signing material
+        if: always()
+        run: python3 ios/scripts/release.py cleanup
