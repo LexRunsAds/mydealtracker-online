@@ -199,7 +199,41 @@ enum DateOnly {
     }
 }
 
+struct DailySales: Identifiable, Equatable {
+    let date: Date
+    let sold: Int
+    var id: Date { date }
+}
+
+struct RollingSales {
+    let days: [DailySales]
+    // Calendar weekday numbers: Sunday = 1. Keep every tied winner.
+    let strongestWeekdays: [Int]
+    let strongestWeekdaySales: Int
+    var total: Int { days.reduce(0) { $0 + $1.sold } }
+    var dailyAverage: Double { Double(total) / 30 }
+}
+
 enum DealQueries {
+    static func rollingSales(deals: [Deal], now: Date = Date(), timeZone: TimeZone = .current) -> RollingSales {
+        let calendar = DateOnly.calendar(timeZone: timeZone)
+        let today = calendar.startOfDay(for: now)
+        let counts = Dictionary(grouping: deals, by: \.saleDate).mapValues(\.count)
+        let days = (-29...0).compactMap { offset -> DailySales? in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
+            return DailySales(date: date, sold: counts[DateOnly.string(date, timeZone: timeZone), default: 0])
+        }
+        var weekdays = Array(repeating: 0, count: 8)
+        for day in days { weekdays[calendar.component(.weekday, from: day.date)] += day.sold }
+        let best = weekdays.max() ?? 0
+        return RollingSales(days: days, strongestWeekdays: best == 0 ? [] : (1...7).filter { weekdays[$0] == best },
+                            strongestWeekdaySales: best)
+    }
+
+    static func outstandingDeals(deals: [Deal]) -> [Deal] {
+        deals.filter { !$0.isComplete }.sorted(by: sortDeals)
+    }
+
     static func selectedMonth(deals: [Deal], month: String) -> [Deal] {
         deals.filter { String($0.saleDate.prefix(7)) == month }.sorted(by: sortDeals)
     }
