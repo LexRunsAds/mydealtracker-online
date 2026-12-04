@@ -12,6 +12,7 @@ struct AgendaView: View {
             return $0.customerName < $1.customerName
         }
     }
+    private var outstanding: [Deal] { DealQueries.outstandingDeals(deals: store.deals) }
     private var week: [Date] {
         let calendar = DateOnly.calendar()
         let weekday = calendar.component(.weekday, from: selectedDate)
@@ -70,6 +71,27 @@ struct AgendaView: View {
                     } else {
                         ForEach(deliveries) { deal in
                             NavigationLink { DealDetailView(dealID: deal.id) } label: { DealRow(deal: deal) }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 13) {
+                    SectionHeading(title: "Outstanding deal items", subtitle: "All dates · includes paid and delivered deals", count: outstanding.count)
+                    if outstanding.isEmpty {
+                        EmptyCard(symbol: "checkmark.circle", title: "All caught up", message: "Every deal checklist is complete.")
+                    } else {
+                        ForEach(outstanding) { deal in
+                            NavigationLink { DealDetailView(dealID: deal.id) } label: {
+                                EZCard {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(deal.customerName).font(.headline).foregroundStyle(.white)
+                                        Text("\(deal.stockNumber.isEmpty ? "No stock number" : deal.stockNumber) · \(deal.paid ? "Paid" : "Unpaid")")
+                                            .font(.caption).foregroundStyle(EZTheme.muted)
+                                        Text("Pending: " + deal.missingItems.map(\.title).joined(separator: ", "))
+                                            .font(.subheadline).foregroundStyle(EZTheme.accent)
+                                        Text("Open deal to update checklist").font(.caption2).foregroundStyle(EZTheme.muted)
+                                    }.frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }.buttonStyle(.plain).accessibilityIdentifier("outstandingDeal_\(deal.id)")
                         }
                     }
                 }

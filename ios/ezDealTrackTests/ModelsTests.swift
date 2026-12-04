@@ -94,4 +94,61 @@ final class ModelsTests: XCTestCase {
         ]
         XCTAssertEqual(DealQueries.upcoming(deals: deals, from: now, days: 7).map(\.id), ["today", "tomorrow"])
     }
+    func testRollingSalesIncludesThirtyDaysAcrossYearBoundaryAndZeroDays() throws {
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let now = try XCTUnwrap(DateOnly.parse("2027-01-02", timeZone: zone))
+        let deals = [
+            Deal(saleDate: "2026-12-03"), // outside the inclusive window
+            Deal(saleDate: "2026-12-04"),
+            Deal(saleDate: "2027-01-02"), Deal(saleDate: "2027-01-02"),
+            Deal(saleDate: "2027-01-03"), Deal(saleDate: "invalid")
+        ]
+        let sales = DealQueries.rollingSales(deals: deals, now: now, timeZone: zone)
+        XCTAssertEqual(sales.days.count, 30)
+        XCTAssertEqual(DateOnly.string(try XCTUnwrap(sales.days.first).date, timeZone: zone), "2026-12-04")
+        XCTAssertEqual(sales.days.first?.sold, 1)
+        XCTAssertEqual(sales.days.last?.sold, 2)
+        XCTAssertEqual(sales.days.filter { $0.sold == 0 }.count, 28)
+        XCTAssertEqual(sales.total, 3)
+        XCTAssertEqual(sales.dailyAverage, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(sales.strongestWeekdays, [7])
+        XCTAssertEqual(sales.strongestWeekdaySales, 2)
+    }
+
+    func testRollingSalesNoSalesHasNoWinningWeekday() throws {
+        let sales = DealQueries.rollingSales(deals: [], now: try XCTUnwrap(DateOnly.parse("2026-12-01")))
+        XCTAssertEqual(sales.days.count, 30)
+        XCTAssertEqual(sales.total, 0)
+        XCTAssertEqual(sales.dailyAverage, 0)
+        XCTAssertTrue(sales.strongestWeekdays.isEmpty)
+    }
+
+    func testRollingSalesAggregatesWeekdaysAndPreservesTies() throws {
+        let deals = [Deal(saleDate: "2026-11-23"), Deal(saleDate: "2026-11-30"),
+                     Deal(saleDate: "2026-11-24"), Deal(saleDate: "2026-12-01")]
+        let sales = DealQueries.rollingSales(deals: deals, now: try XCTUnwrap(DateOnly.parse("2026-12-01")))
+        XCTAssertEqual(sales.strongestWeekdays, [2, 3])
+        XCTAssertEqual(sales.strongestWeekdaySales, 2)
+    }
+
+    func testRollingSalesUsesLocalCalendarAcrossDaylightSaving() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-02T02:00:00Z"))
+        let sales = DealQueries.rollingSales(deals: [Deal(saleDate: "2026-11-01"), Deal(saleDate: "2026-11-02")], now: now, timeZone: zone)
+        XCTAssertEqual(sales.days.count, 30)
+        XCTAssertEqual(Set(sales.days.map { DateOnly.string($0.date, timeZone: zone) }).count, 30)
+        XCTAssertEqual(DateOnly.string(try XCTUnwrap(sales.days.last).date, timeZone: zone), "2026-11-01")
+        XCTAssertEqual(sales.total, 1)
+    }
+
+    func testOutstandingAgendaKeepsPaidDeliveredAndUndatedDealsUntilChecklistComplete() {
+        var paid = Deal(id: "paid", saleDate: "2025-01-01", insurance: true, registration: true,
+                        delivered: true, paid: true, status: "Delivered")
+        let unpaid = Deal(id: "unpaid", saleDate: "2026-12-01")
+        XCTAssertEqual(paid.missingItems, [.gas, .inspectionSticker, .detail])
+        XCTAssertEqual(Set(DealQueries.outstandingDeals(deals: [paid, unpaid]).map(\.id)), ["paid", "unpaid"])
+        paid.gas = true; paid.inspectionSticker = true; paid.detail = true
+        XCTAssertEqual(DealQueries.outstandingDeals(deals: [paid, unpaid]).map(\.id), ["unpaid"])
+    }
+
 }

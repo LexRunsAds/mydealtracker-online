@@ -6,15 +6,15 @@ struct ProgressScreen: View {
     @State private var month = DateOnly.month(Date())
     @State private var settingGoal = false
     private var metrics: DealMetrics { DealQueries.metrics(deals: store.deals, month: month, goal: store.monthlyGoal, now: Date()) }
-    private var chartPoints: [DayPoint] {
-        guard let start = DateOnly.parse(month + "-01") else { return [] }
+    private var sales: RollingSales { DealQueries.rollingSales(deals: store.deals) }
+    private var strongestDays: String {
+        let names = DateFormatter().weekdaySymbols ?? []
+        return sales.strongestWeekdays.compactMap { names.indices.contains($0 - 1) ? names[$0 - 1] : nil }.joined(separator: ", ")
+    }
+    private var chartDomain: ClosedRange<Date> {
         let calendar = DateOnly.calendar()
-        let days = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
-        let count = month == DateOnly.month(Date()) ? calendar.component(.day, from: Date()) : days
-        return (0..<count).compactMap { offset in
-            guard let date = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
-            return DayPoint(date: date, sold: store.deals.filter { $0.saleDate == DateOnly.string(date) }.count)
-        }
+        let today = calendar.startOfDay(for: Date())
+        return (sales.days.first?.date ?? today)...(calendar.date(byAdding: .day, value: 1, to: today) ?? today)
     }
 
     var body: some View {
@@ -32,19 +32,40 @@ struct ProgressScreen: View {
                     MetricTile(title: "Paid", value: metrics.paid, symbol: "checkmark.seal.fill")
                 }.fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(title: "The month in motion", subtitle: "Deals sold each day")
+                    SectionHeading(title: "Last 30 days", subtitle: "Deals sold each day · includes today")
                     EZCard {
-                        Chart(chartPoints) { point in
+                        Chart(sales.days) { point in
                             BarMark(x: .value("Date", point.date, unit: .day), y: .value("Deals sold", point.sold))
                                 .foregroundStyle(EZTheme.accent.gradient).cornerRadius(3)
                                 .accessibilityLabel(point.date.formatted(date: .abbreviated, time: .omitted))
                                 .accessibilityValue("\(point.sold) deals sold")
                         }
-                        .chartYScale(domain: 0...max(3, chartPoints.map(\.sold).max() ?? 3))
-                        .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day()) } }
+                        .chartXScale(domain: chartDomain)
+                        .chartYScale(domain: 0...max(3, sales.days.map(\.sold).max() ?? 3))
+                        .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.month(.abbreviated).day()) } }
                         .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
                         .frame(height: 180)
                         .accessibilityIdentifier("salesChart")
+                    }
+                    Text("Every calendar day is included, even with no sales. This rolling view is independent of the month selected above.")
+                        .font(.caption).foregroundStyle(EZTheme.muted)
+                    HStack(spacing: 10) {
+                        MetricTile(title: "Sold in 30 days", value: sales.total, symbol: "car.side.fill")
+                        EZCard {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Daily average").font(.caption).foregroundStyle(EZTheme.muted)
+                                Text(String(format: "%.2f", sales.dailyAverage)).font(.title2.bold())
+                                Text("sold ÷ 30 days").font(.caption2).foregroundStyle(EZTheme.muted)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }.fixedSize(horizontal: false, vertical: true)
+                    EZCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Most popular sales day").font(.subheadline).foregroundStyle(EZTheme.muted)
+                            Text(strongestDays.isEmpty ? "No sales yet" : strongestDays).font(.headline)
+                            Text(strongestDays.isEmpty ? "Your strongest weekday will appear after a sale." : "\(sales.strongestWeekdaySales) sales per listed weekday across the last 30 days. Ties are shown together.")
+                                .font(.caption).foregroundStyle(EZTheme.muted)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 if let projection = metrics.projectedPaid, let pace = metrics.paceDelta {
@@ -82,7 +103,6 @@ struct ProgressScreen: View {
         .accessibilityIdentifier("progressScreen")
     }
 
-    struct DayPoint: Identifiable { let date: Date; let sold: Int; var id: Date { date } }
 }
 
 struct GoalEditor: View {

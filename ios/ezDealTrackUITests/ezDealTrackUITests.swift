@@ -139,7 +139,18 @@ final class ezDealTrackUITests: XCTestCase {
             XCTFail("Unknown workspace tab: \(title)")
             return
         }
-        wait(for: app.scrollViews[identifier],
+        XCTAssertTrue(app.scrollViews[identifier].waitForExistence(timeout: 20))
+        // Scroll containers are not tap targets. XCTest can report an invalid
+        // activation point even when their child controls are ready to use.
+        let control: XCUIElement
+        switch title {
+        case "Today": control = app.buttons["addDealButton"]
+        case "Deals": control = app.textFields["dealSearch"]
+        case "Agenda": control = app.buttons["Choose a date"]
+        case "Progress": control = app.buttons["Set goal"]
+        default: return
+        }
+        wait(for: control,
              matching: NSPredicate(format: "exists == true AND hittable == true"), timeout: 20)
     }
 
